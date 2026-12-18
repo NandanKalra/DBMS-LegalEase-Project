@@ -1,0 +1,538 @@
+-- Phase 2
+CREATE DATABASE LegalEase_Integrated CHARACTER SET utf8mb4;
+USE LegalEase_Integrated;
+
+CREATE TABLE Client (
+    ClientID INT AUTO_INCREMENT PRIMARY KEY,
+    FullName VARCHAR(120) NOT NULL,
+    Email VARCHAR(254) NOT NULL UNIQUE,
+    Phone VARCHAR(20),
+    Address_Street VARCHAR(150),
+    Address_City VARCHAR(80),
+    Address_State VARCHAR(80),
+    Address_PostalCode VARCHAR(15),
+    DateOfBirth DATE
+) ENGINE=InnoDB;
+
+CREATE TABLE Lawyer (
+    LawyerID INT AUTO_INCREMENT PRIMARY KEY,
+    FullName VARCHAR(120) NOT NULL,
+    Email VARCHAR(254),
+    Phone VARCHAR(20),
+    BarRegistrationNo VARCHAR(60) NOT NULL UNIQUE,
+    ExperienceYears INT NOT NULL CHECK (ExperienceYears >= 0),
+    Bio TEXT,
+    Address_Street VARCHAR(150),
+    Address_City VARCHAR(80),
+    Address_State VARCHAR(80),
+    Address_PostalCode VARCHAR(15)
+) ENGINE=InnoDB;
+
+CREATE TABLE PracticeArea (
+    PracticeAreaID INT AUTO_INCREMENT PRIMARY KEY,
+    AreaName VARCHAR(100) NOT NULL UNIQUE,
+    Description TEXT
+) ENGINE=InnoDB;
+
+CREATE TABLE LawyerPracticeArea (
+    LawyerPracticeAreaID INT AUTO_INCREMENT PRIMARY KEY,
+    LawyerID INT NOT NULL,
+    PracticeAreaID INT NOT NULL,
+    YearsInArea INT NOT NULL DEFAULT 0 CHECK (YearsInArea >= 0),
+    CONSTRAINT uq_lawyer_practice UNIQUE (LawyerID, PracticeAreaID),
+    FOREIGN KEY (LawyerID) REFERENCES Lawyer(LawyerID),
+    FOREIGN KEY (PracticeAreaID) REFERENCES PracticeArea(PracticeAreaID)
+) ENGINE=InnoDB;
+
+CREATE TABLE ConsultationRequest (
+    RequestID INT AUTO_INCREMENT PRIMARY KEY,
+    ClientID INT NOT NULL,
+    LawyerID INT NOT NULL,
+    RequestDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ProblemSummary TEXT NOT NULL,
+    Status ENUM('Pending','Accepted','Rejected','Cancelled')
+        NOT NULL DEFAULT 'Pending',
+    FOREIGN KEY (ClientID) REFERENCES Client(ClientID),
+    FOREIGN KEY (LawyerID) REFERENCES Lawyer(LawyerID)
+) ENGINE=InnoDB;
+
+CREATE TABLE Appointment (
+    AppointmentID INT AUTO_INCREMENT PRIMARY KEY,
+    RequestID INT NOT NULL UNIQUE,
+    AppointmentDate DATE NOT NULL,
+    StartTime TIME NOT NULL,
+    EndTime TIME NOT NULL,
+    Mode ENUM('Online','In-person','Phone') NOT NULL,
+    Status ENUM('Scheduled','Completed','Cancelled')
+       NOT NULL DEFAULT 'Scheduled',
+    FOREIGN KEY (RequestID) REFERENCES ConsultationRequest(RequestID),
+    CHECK (EndTime > StartTime)
+) ENGINE=InnoDB;
+
+CREATE TABLE Review (
+    ReviewID INT AUTO_INCREMENT PRIMARY KEY,
+    ClientID INT NOT NULL,
+    LawyerID INT NOT NULL,
+    AppointmentID INT NOT NULL UNIQUE,
+    Rating TINYINT NOT NULL CHECK (Rating BETWEEN 1 AND 5),
+    Comment TEXT,
+    ReviewDate DATE NOT NULL,
+    FOREIGN KEY (ClientID) REFERENCES Client(ClientID),
+    FOREIGN KEY (LawyerID) REFERENCES Lawyer(LawyerID),
+    FOREIGN KEY (AppointmentID) REFERENCES Appointment(AppointmentID)
+) ENGINE=InnoDB;
+
+CREATE TABLE LegalGuide (
+    GuideID INT AUTO_INCREMENT PRIMARY KEY,
+    Title VARCHAR(250) NOT NULL,
+    Topic VARCHAR(120) NOT NULL,
+    Content LONGTEXT,
+    PublishedDate DATE,
+    AuthorName VARCHAR(120)
+) ENGINE=InnoDB;
+
+CREATE TABLE Payment (
+    PaymentID INT AUTO_INCREMENT PRIMARY KEY,
+    AppointmentID INT NOT NULL UNIQUE,
+    Amount DECIMAL(10,2) NOT NULL CHECK (Amount >= 0),
+    PaymentDate DATETIME,
+    PaymentMethod ENUM('Cash','Card','UPI','Bank Transfer','Other'),
+    PaymentStatus ENUM('Pending','Paid','Failed')
+        NOT NULL DEFAULT 'Pending',
+    FOREIGN KEY (AppointmentID) REFERENCES Appointment(AppointmentID)
+) ENGINE=InnoDB;
+
+CREATE TABLE LawyerAvailability (
+    AvailabilityID INT AUTO_INCREMENT PRIMARY KEY,
+    LawyerID INT NOT NULL,
+    AvailableDate DATE NOT NULL,
+    StartTime TIME NOT NULL,
+    EndTime TIME NOT NULL,
+    Status ENUM('Available','Blocked') NOT NULL DEFAULT 'Available',
+    FOREIGN KEY (LawyerID) REFERENCES Lawyer(LawyerID),
+    CHECK (EndTime > StartTime)
+) ENGINE=InnoDB;
+
+-- Phase 3
+INSERT INTO Client
+  (FullName, Email, Phone, Address_Street, Address_City, Address_State, Address_PostalCode, DateOfBirth)
+  VALUES
+  ('Aarav Sharma', 'aarav@example.com', '9876500001', 'Sector 10', 'Chandigarh', 'Punjab', '160011', '2002-04-12'),
+  ('Riya Verma', 'riya@example.com', '9876500002', 'Sector 22', 'Chandigarh', 'Punjab', '160022', '2003-08-19');
+
+INSERT INTO Lawyer
+  (FullName, Email, Phone, BarRegistrationNo, ExperienceYears, Bio,
+   Address_Street, Address_City, Address_State, Address_PostalCode)
+  VALUES
+  ('Neha Kapoor', 'neha@example.com', '9876500003', 'BAR-LE-1001', 8,
+   'Specializes in family law.', 'Sector 17', 'Chandigarh', 'Punjab', '160017'),
+  ('Arjun Mehta', 'arjun@example.com', '9876500004', 'BAR-LE-1002', 5,
+   'Practices criminal law.', 'Sector 35', 'Chandigarh', 'Punjab', '160035');
+
+INSERT INTO PracticeArea (AreaName, Description)
+  VALUES
+  ('Family Law', 'Family matters and related legal services.'),
+  ('Criminal Law', 'Criminal cases and defence.');
+
+INSERT INTO LawyerPracticeArea (LawyerID, PracticeAreaID, YearsInArea)
+  VALUES (1, 1, 6), (2, 2, 4);
+
+INSERT INTO ConsultationRequest
+  (ClientID, LawyerID, RequestDate, ProblemSummary, Status)
+  VALUES
+  (1, 1, '2026-11-13 10:00:00', 'Need advice about a family property matter.', 'Accepted'),
+  (2, 2, '2026-11-13 11:00:00', 'Need legal advice about a criminal matter.', 'Accepted');
+
+INSERT INTO Appointment
+  (RequestID, AppointmentDate, StartTime, EndTime, Mode, Status)
+  VALUES
+  (1, '2026-11-15', '11:00:00', '11:30:00', 'Online', 'Completed'),
+  (2, '2026-11-16', '12:00:00', '12:30:00', 'In-person', 'Scheduled');
+
+INSERT INTO Review
+  (ClientID, LawyerID, AppointmentID, Rating, Comment, ReviewDate)
+  VALUES
+  (1, 1, 1, 5, 'Clear and helpful advice.', '2026-11-15');
+
+INSERT INTO LegalGuide
+  (Title, Topic, Content, PublishedDate, AuthorName)
+  VALUES
+  ('Understanding Family Law', 'Family Law',
+   'A short introductory guide to family law.', '2026-11-01',
+   'LegalEase Editorial Team');
+
+INSERT INTO Payment
+  (AppointmentID, Amount, PaymentDate, PaymentMethod, PaymentStatus)
+  VALUES
+  (1, 1500.00, '2026-11-15 11:35:00', 'UPI', 'Paid');
+
+INSERT INTO LawyerAvailability
+  (LawyerID, AvailableDate, StartTime, EndTime, Status)
+  VALUES
+  (1, '2026-11-20', '10:00:00', '12:00:00', 'Available'),
+  (2, '2026-11-21', '14:00:00', '16:00:00', 'Available');
+
+SHOW TABLES;
+
+SELECT * FROM Client;
+SELECT * FROM Lawyer;
+SELECT * FROM PracticeArea;
+SELECT * FROM LawyerPracticeArea;
+SELECT * FROM ConsultationRequest;
+SELECT * FROM Appointment;
+SELECT * FROM Review;
+SELECT * FROM LegalGuide;
+SELECT * FROM Payment;
+SELECT * FROM LawyerAvailability;
+
+SELECT
+    c.FullName AS ClientName,
+    l.FullName AS LawyerName,
+    cr.RequestDate,
+    cr.Status AS RequestStatus,
+    a.AppointmentDate,
+    a.StartTime,
+    a.EndTime,
+    a.Mode,
+    a.Status AS AppointmentStatus
+FROM ConsultationRequest cr
+JOIN Client c ON cr.ClientID = c.ClientID
+JOIN Lawyer l ON cr.LawyerID = l.LawyerID
+LEFT JOIN Appointment a ON cr.RequestID = a.RequestID;
+
+SELECT
+    l.FullName AS LawyerName,
+    pa.AreaName,
+    lpa.YearsInArea
+FROM Lawyer l
+JOIN LawyerPracticeArea lpa ON l.LawyerID = lpa.LawyerID
+JOIN PracticeArea pa ON lpa.PracticeAreaID = pa.PracticeAreaID;
+
+SELECT
+    a.AppointmentID,
+    a.AppointmentDate,
+    p.Amount,
+    p.PaymentMethod,
+    p.PaymentStatus
+
+FROM Appointment a
+LEFT JOIN Payment p ON a.AppointmentID = p.AppointmentID;
+
+SELECT
+    l.FullName AS LawyerName,
+    r.Rating,
+    r.Comment,
+    r.ReviewDate
+FROM Review r
+JOIN Lawyer l ON r.LawyerID = l.LawyerID;
+
+SELECT TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME;
+
+-- Phase 4
+INSERT INTO ConsultationRequest
+(ClientID, LawyerID, RequestDate, ProblemSummary, Status)
+VALUES (1,1,'2026-11-22 09:00:00','Booking test','Accepted');
+SET @accepted = LAST_INSERT_ID();
+INSERT INTO ConsultationRequest
+(ClientID, LawyerID, RequestDate, ProblemSummary, Status)
+VALUES (2,2,'2026-11-22 10:00:00','Pending test','Pending');
+
+DELIMITER $$
+
+CREATE FUNCTION GetLawyerAverageRating(p_LawyerID INT)
+RETURNS DECIMAL(3,2)
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_avg DECIMAL(3,2) DEFAULT 0.00;
+    IF p_LawyerID IS NULL OR NOT EXISTS (
+        SELECT 1 FROM Lawyer WHERE LawyerID = p_LawyerID) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid lawyer ID.';
+    END IF;
+    SELECT COALESCE(AVG(Rating), 0.00)
+       INTO v_avg
+       FROM Review
+      WHERE LawyerID = p_LawyerID;
+    RETURN v_avg;
+END$$
+
+CREATE FUNCTION GetClientTotalPayment(p_ClientID INT)
+RETURNS DECIMAL(10,2)
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_total DECIMAL(10,2) DEFAULT 0.00;
+
+    IF p_ClientID IS NULL OR NOT EXISTS (
+        SELECT 1 FROM Client
+        WHERE ClientID = p_ClientID
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Invalid Client ID';
+    END IF;
+
+    SELECT COALESCE(SUM(p.Amount), 0.00)
+    INTO v_total
+    FROM Payment p
+    JOIN Appointment a
+        ON p.AppointmentID = a.AppointmentID
+    JOIN ConsultationRequest cr
+        ON a.RequestID = cr.RequestID
+    WHERE cr.ClientID = p_ClientID
+        AND p.PaymentStatus = 'Paid';
+
+    RETURN v_total;
+END$$
+
+CREATE TRIGGER BeforeReviewInsert
+BEFORE INSERT ON Review
+FOR EACH ROW
+BEGIN
+    DECLARE v_status VARCHAR(20);
+    DECLARE v_client INT;
+    DECLARE v_lawyer INT;
+    DECLARE v_count INT DEFAULT 0;
+
+    SELECT COUNT(*) INTO v_count
+      FROM Appointment a
+      JOIN ConsultationRequest cr ON cr.RequestID = a.RequestID
+     WHERE a.AppointmentID = NEW.AppointmentID;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Appointment or linked request does not exist.';
+    END IF;
+
+    SELECT a.Status, cr.ClientID, cr.LawyerID
+      INTO v_status, v_client, v_lawyer
+      FROM Appointment a
+      JOIN ConsultationRequest cr ON cr.RequestID = a.RequestID
+     WHERE a.AppointmentID = NEW.AppointmentID;
+
+    IF v_status IS NULL OR v_status <> 'Completed' THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Review allowed only after appointment completion.';
+    END IF;
+    IF NEW.ClientID IS NULL OR NEW.LawyerID IS NULL
+       OR NEW.ClientID <> v_client OR NEW.LawyerID <> v_lawyer THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Review client/lawyer does not match appointment.';
+    END IF;
+END$$
+
+CREATE TRIGGER BeforeAppointmentInsert
+BEFORE INSERT ON Appointment
+FOR EACH ROW
+BEGIN
+    DECLARE v_status VARCHAR(20);
+    DECLARE v_count INT DEFAULT 0;
+
+    SELECT COUNT(*), MAX(Status)
+      INTO v_count, v_status
+      FROM ConsultationRequest
+     WHERE RequestID = NEW.RequestID;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Consultation request not found.';
+    END IF;
+    IF v_status IS NULL OR v_status <> 'Accepted' THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Appointment requires an accepted request.';
+    END IF;
+END$$
+
+CREATE PROCEDURE BookAppointment(
+    IN p_RequestID INT,
+    IN p_AppointmentDate DATE,
+    IN p_StartTime TIME,
+    IN p_EndTime TIME,
+    IN p_Mode VARCHAR(20)
+)
+BEGIN
+    DECLARE v_status VARCHAR(20);
+    DECLARE v_count INT DEFAULT 0;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+          ROLLBACK;
+          RESIGNAL;
+    END;
+
+    START TRANSACTION;
+    SELECT COUNT(*), MAX(Status)
+      INTO v_count, v_status
+      FROM ConsultationRequest
+     WHERE RequestID = p_RequestID;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Consultation request not found.';
+    END IF;
+    IF v_status <> 'Accepted' THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Request must be Accepted before booking.';
+    END IF;
+    IF p_AppointmentDate IS NULL OR p_StartTime IS NULL
+     OR p_EndTime IS NULL OR p_EndTime <= p_StartTime THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'End time must be later than start time.';
+    END IF;
+    IF p_Mode IS NULL OR p_Mode NOT IN ('Online','In-person','Phone') THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'Invalid appointment mode.';
+    END IF;
+
+    INSERT INTO Appointment
+      (RequestID, AppointmentDate, StartTime, EndTime, Mode, Status)
+    VALUES
+      (p_RequestID, p_AppointmentDate, p_StartTime, p_EndTime, p_Mode, 'Scheduled');
+    COMMIT;
+    SELECT 'Appointment booked successfully.' AS Message;
+END$$
+
+CREATE PROCEDURE MakePayment(
+    IN p_AppointmentID INT,
+    IN p_Amount DECIMAL(10,2),
+    IN p_PaymentMethod VARCHAR(20)
+)
+BEGIN
+    DECLARE v_count INT DEFAULT 0;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+      ROLLBACK;
+      RESIGNAL;
+    END;
+
+    START TRANSACTION;
+    SELECT COUNT(*) INTO v_count
+      FROM Appointment
+     WHERE AppointmentID = p_AppointmentID;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+     SET MESSAGE_TEXT = 'Appointment does not exist.';
+    END IF;
+    IF p_Amount IS NULL OR p_Amount <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+     SET MESSAGE_TEXT = 'Amount must be greater than zero.';
+    END IF;
+    IF p_PaymentMethod IS NULL OR p_PaymentMethod NOT IN ('Cash','Card','UPI','Bank Transfer',
+      'Other') THEN
+        SIGNAL SQLSTATE '45000'
+     SET MESSAGE_TEXT = 'Invalid payment method.';
+    END IF;
+
+    INSERT INTO Payment
+      (AppointmentID, Amount, PaymentDate, PaymentMethod, PaymentStatus)
+    VALUES
+      (p_AppointmentID, p_Amount, NOW(), p_PaymentMethod, 'Paid');
+    COMMIT;
+    SELECT 'Payment processed successfully.' AS Message;
+END$$
+
+CREATE PROCEDURE GenerateLawyerRatingReport()
+BEGIN
+    DECLARE v_done INT DEFAULT 0;
+    DECLARE v_id INT;
+    DECLARE v_name VARCHAR(120);
+    DECLARE v_rating DECIMAL(3,2);
+
+    DECLARE lawyer_cursor CURSOR FOR
+     SELECT LawyerID, FullName FROM Lawyer;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        DROP TEMPORARY TABLE IF EXISTS LawyerRatingReport;
+        RESIGNAL;
+    END;
+
+    DROP TEMPORARY TABLE IF EXISTS LawyerRatingReport;
+    CREATE TEMPORARY TABLE LawyerRatingReport(
+        LawyerID INT,
+        LawyerName VARCHAR(120),
+        AverageRating DECIMAL(3,2)
+    );
+
+    OPEN lawyer_cursor;
+    read_loop: LOOP
+        FETCH lawyer_cursor INTO v_id, v_name;
+        IF v_done = 1 THEN LEAVE read_loop; END IF;
+        SET v_rating = GetLawyerAverageRating(v_id);
+        INSERT INTO LawyerRatingReport VALUES(v_id, v_name, v_rating);
+    END LOOP;
+    CLOSE lawyer_cursor;
+
+    SELECT * FROM LawyerRatingReport
+        ORDER BY AverageRating DESC, LawyerName;
+END$$
+
+CREATE PROCEDURE GeneratePendingRequestReport()
+BEGIN
+    DECLARE v_done INT DEFAULT 0;
+    DECLARE v_request INT;
+    DECLARE v_client VARCHAR(120);
+    DECLARE v_lawyer VARCHAR(120);
+    DECLARE v_date DATETIME;
+
+    DECLARE request_cursor CURSOR FOR
+     SELECT cr.RequestID, c.FullName, l.FullName, cr.RequestDate
+       FROM ConsultationRequest cr
+       JOIN Client c ON c.ClientID = cr.ClientID
+       JOIN Lawyer l ON l.LawyerID = cr.LawyerID
+      WHERE cr.Status = 'Pending';
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        DROP TEMPORARY TABLE IF EXISTS PendingRequestReport;
+        RESIGNAL;
+    END;
+
+    DROP TEMPORARY TABLE IF EXISTS PendingRequestReport;
+    CREATE TEMPORARY TABLE PendingRequestReport(
+        RequestID INT,
+        ClientName VARCHAR(120),
+        LawyerName VARCHAR(120),
+        RequestDate DATETIME
+    );
+
+    OPEN request_cursor;
+    read_loop: LOOP
+        FETCH request_cursor
+          INTO v_request, v_client, v_lawyer, v_date;
+        IF v_done = 1 THEN LEAVE read_loop; END IF;
+        INSERT INTO PendingRequestReport
+          VALUES(v_request, v_client, v_lawyer, v_date);
+    END LOOP;
+    CLOSE request_cursor;
+
+    SELECT * FROM PendingRequestReport ORDER BY RequestDate;
+END$$
+
+DELIMITER ;
+
+SELECT GetLawyerAverageRating(1) AS AverageRating,
+       GetClientTotalPayment(1) AS TotalPayment;
+
+START TRANSACTION;
+UPDATE Appointment SET Status = 'Completed' WHERE AppointmentID = 2;
+
+INSERT INTO Review (ClientID, LawyerID, AppointmentID, Rating, Comment, ReviewDate)
+VALUES (2, 2, 2, 4, 'Helpful advice', CURRENT_DATE);
+
+SELECT * FROM Review WHERE AppointmentID = 2;
+ROLLBACK;
+
+CALL BookAppointment(@accepted, CURRENT_DATE + INTERVAL 1 DAY,
+                     '10:00:00', '10:30:00', 'Online');
+
+SET @booked = (SELECT AppointmentID FROM Appointment WHERE RequestID = @accepted);
+SELECT * FROM Appointment WHERE AppointmentID = @booked;
+
+CALL MakePayment(@booked, 2500.00, 'UPI');
+SELECT * FROM Payment WHERE AppointmentID = @booked;
+SELECT GetClientTotalPayment(1) AS UpdatedTotalPayment;
+
+CALL GenerateLawyerRatingReport();
+CALL GeneratePendingRequestReport();
